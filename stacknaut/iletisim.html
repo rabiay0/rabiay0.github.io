@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stacknaut İletişim</title>
+<meta name="description" content="Stacknaut iletişim formu ve veri silme talebi. Contact form and data deletion request.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="./"><span class="logo">S</span>Stacknaut</a>
+  </header>
+
+  <h1>İletişim ve veri silme talebi</h1>
+  <p lang="en" class="meta">Contact and data deletion request. You can write in English.</p>
+
+  <div class="card">
+    <p style="margin:0"><strong>Oyun telefonunda yüklüyse</strong> en hızlı yol: oyunda Ayarlar'daki <strong>"Verilerimi sil"</strong> düğmesi. Takma adını, grup üyeliğini ve skorlarını hemen siler.</p>
+    <p lang="en" class="hint">If the game is installed, "Delete my data" in its Settings removes your data right away.</p>
+  </div>
+
+  <form id="f" novalidate>
+    <label for="kind">Konu <span class="hint" lang="en">/ Subject</span></label>
+    <select id="kind" required>
+      <option value="silme">Veri silme talebi / Data deletion request</option>
+      <option value="kvkk">KVKK veya GDPR başvurusu / Privacy request</option>
+      <option value="diger">Diğer / Other</option>
+    </select>
+
+    <label for="code">Grubunun davet kodu <span class="hint" lang="en">/ Your group's invite code</span></label>
+    <input id="code" maxlength="10" autocomplete="off" placeholder="ABC-123">
+    <p class="hint">Silme talebinde seni bulabilmemiz için gerekli. Gerçek adını bilmiyoruz. <span lang="en">Needed to find you for deletion.</span></p>
+
+    <label for="nick">Oyundaki takma adın <span class="hint" lang="en">/ Your in-game nickname</span></label>
+    <input id="nick" maxlength="60" autocomplete="off" placeholder="Hungry Cat">
+
+    <label for="text">Mesajın <span class="hint" lang="en">/ Your message</span></label>
+    <textarea id="text" maxlength="700" required></textarea>
+
+    <label for="reply">Yanıt için iletişim bilgisi (isteğe bağlı) <span class="hint" lang="en">/ Contact for a reply (optional)</span></label>
+    <input id="reply" maxlength="120" autocomplete="email" placeholder="ornek@eposta.com">
+    <p class="hint">Yanıt istemiyorsan boş bırak. Bu bilgi yalnızca başvurunu yanıtlamak için kullanılır ve 12 ay sonra silinir. <span lang="en">Leave empty if you don't need a reply.</span></p>
+
+    <p style="margin-top:20px"><button class="btn" id="send" type="submit">Gönder / Send</button></p>
+    <p class="msg" id="msg" role="status" aria-live="polite"></p>
+  </form>
+
+  <p class="hint">Gönderdiğin bilgilerin nasıl işlendiği <a href="gizlilik.html">Gizlilik Politikası</a>'nda anlatılıyor. <span lang="en">See the <a href="privacy.html">Privacy Policy</a>.</span></p>
+
+  <footer><a href="./">Stacknaut</a> · <a href="gizlilik.html">Gizlilik</a> · <a href="privacy.html" lang="en">Privacy</a></footer>
+</div>
+
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import { getAuth, signInAnonymously } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import { getFirestore, collection, addDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+
+const app = initializeApp({
+  apiKey: 'AIzaSyA6_CRVg3hglTTiJD2yUdodqKy_5PNsW1g',
+  authDomain: 'stacknaut.firebaseapp.com',
+  projectId: 'stacknaut',
+  storageBucket: 'stacknaut.firebasestorage.app',
+  messagingSenderId: '521386554734',
+  appId: '1:521386554734:web:276fbb1b37475d9b677d7f'
+});
+const auth = getAuth(app), db = getFirestore(app);
+const $ = (id) => document.getElementById(id);
+const msg = (s, ok) => { $('msg').textContent = s; $('msg').className = 'msg ' + (ok ? 'ok' : 'bad'); };
+
+$('f').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const kind = $('kind').value, code = $('code').value.trim(), nick = $('nick').value.trim();
+  const body = $('text').value.trim(), reply = $('reply').value.trim();
+  if (!body) { msg('Lütfen bir mesaj yaz. / Please write a message.', false); return; }
+  if (kind === 'silme' && !code && !nick) { msg('Silme talebi için davet kodu ya da takma ad gerekli. / Invite code or nickname needed.', false); return; }
+  const text = ('[WEB:' + kind + '] kod=' + (code || '-') + ' | ad=' + (nick || '-') + ' | yanit=' + (reply || '-') + '\n' + body).slice(0, 1000);
+  $('send').disabled = true; msg('Gönderiliyor… / Sending…', true);
+  try {
+    const cred = await signInAnonymously(auth);
+    await addDoc(collection(db, 'feedback'), {
+      kind: 'other', text,
+      lang: (navigator.language || 'tr').slice(0, 8),
+      ver: 'web-iletisim',
+      dev: '',
+      uid: cred.user.uid,
+      t: serverTimestamp()
+    });
+    $('f').reset();
+    msg('Teşekkürler, mesajın ulaştı. En geç 30 gün içinde ilgileniyoruz. / Thanks, your message was received.', true);
+  } catch (err) {
+    msg('Gönderilemedi, internet bağlantını kontrol edip tekrar dene. / Could not send, please try again.', false);
+  } finally {
+    $('send').disabled = false;
+  }
+});
+</script>
+</body>
+</html>
